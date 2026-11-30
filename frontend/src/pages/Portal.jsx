@@ -1,3 +1,4 @@
+import FinanceDashboard from './admin/FinanceDashboard';
 import AudienceField, { audienceLabel, audiencePayload } from './admin/AudienceField';
 import { pushConfigured } from '@/services/pushConfig';
 import ProgrammeEditor from '@/pages/admin/ProgrammeEditor';
@@ -315,6 +316,7 @@ export function Admin({ tab: tabProp = 'Overview' }) {
   const students = useLoad('/admin/students');
   const enroll = useLoad('/admin/enrollments');
   const payments = useLoad('/admin/payments');
+  const dashboardLedger = useLoad('/admin/payment-dashboard-ledger');
   const razor = useLoad('/admin/razorpay');
   const courses = useLoad('/admin/courses');
   const news = useLoad('/admin/announcements');
@@ -482,7 +484,7 @@ Notifications: 'Send in-app notices to students.',
 
       </section>}
       {tab === 'Programme' && <ProgrammeEditor />}
-      {tab === 'Payments' && <section><h2 className="text-xl font-semibold">Razorpay financial records</h2><p className="text-sm">Gateway-reported fees include GST. Net shown is an estimate, not a bank settlement.</p><div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr>{['Student','Payment','Status','Paid','Commission','Gateway GST','Refund','Estimated net','Receipt'].map(x=><th key={x} className="p-2">{x}</th>)}</tr></thead><tbody>{razor.data?.map(r=><tr key={r.order_id}>{[r.full_name,r.payment_id||r.order_id,r.status,r.status==='PAID'?r.amount_paise/100:'Pending',r.fee_paise==null||r.tax_paise==null?'Pending':(r.fee_paise-r.tax_paise)/100,r.tax_paise==null?'Pending':r.tax_paise/100,r.refunded_paise/100,r.fee_paise==null?'Pending':(r.amount_paise-r.fee_paise-r.refunded_paise)/100].map((v,i)=><td key={i} className="p-2">{v}</td>)}<td>{r.email_sent?'Sent':r.payment_id?<button onClick={async()=>{try{await portal('/admin/razorpay/'+r.order_id+'/retry',{method:'POST'});razor.refresh();}catch(e){alert(e.message)}}}>Retry email</button>:<button onClick={async()=>{const paymentId=window.prompt('Enter captured Razorpay payment ID for this order');if(!paymentId)return;try{await portal('/admin/razorpay/'+r.order_id+'/recover',{method:'POST',body:JSON.stringify({paymentId:paymentId.trim()})});razor.refresh();}catch(e){alert(e.message)}}}>Recover captured payment</button>}</td></tr>)}</tbody></table></div><h2 className="mb-3 text-xl font-semibold">Payment ledger</h2><p className="mb-3 text-sm text-slate-500">Read-only transaction records. Demo transactions are not proof of real payment.</p><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b bg-slate-50">{['ID','Enrollment','Provider','Status','Amount','Reference'].map(x => <th className="p-3" key={x}>{x}</th>)}</tr></thead><tbody>{payments.data?.map(p => <tr className="border-b" key={p.id}><td className="p-3">{p.id}</td><td className="p-3">{p.enrollmentId}</td><td className="p-3">{p.provider}</td><td className="p-3">{p.status}</td><td className="p-3">₹{p.amount}</td><td className="p-3">{p.referenceCode}</td></tr>)}</tbody></table></div></section>}
+      {tab === 'Payments' && <FinanceDashboard razor={razor} payments={dashboardLedger} enrollments={enroll} batches={batches} />}
       {tab === 'Announcements' && <section><h2 className="mt-7 text-xl font-semibold">Announcements</h2>
       {news.data?.map((n) => (
         <div key={n.id} className="flex items-start justify-between gap-3 border-b py-2 text-sm">
