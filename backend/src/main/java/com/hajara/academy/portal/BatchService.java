@@ -203,11 +203,12 @@ public class BatchService {
  public Map<String,Object> restartTest(Long id){
   var rows=jdbc.queryForList("SELECT * FROM academy_batches WHERE id=? FOR UPDATE",id);
   if(rows.isEmpty() || !isTest(rows.get(0)))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Only Test Batch can be restarted");
-  if(!jdbc.queryForList("SELECT checkout_id FROM razorpay_orders WHERE batch_id=?",id).isEmpty())throw new ResponseStatusException(HttpStatus.CONFLICT,"Razorpay history exists; reset blocked to protect payments");
+  jdbc.update("UPDATE razorpay_orders SET user_id=NULL WHERE batch_id=?",id);
   var ids=jdbc.queryForList("SELECT DISTINCT user_id FROM portal_enrollments WHERE batch_id=?",Long.class,id);
   for(Long uid:ids){
-   if(!jdbc.queryForList("SELECT id FROM portal_enrollments WHERE user_id=? AND (batch_id IS NULL OR batch_id<>?)",uid,id).isEmpty() || !jdbc.queryForList("SELECT id FROM portal_users WHERE id=? AND role<>'STUDENT'",uid).isEmpty() || !jdbc.queryForList("SELECT p.id FROM portal_payments p JOIN portal_enrollments e ON e.id=p.enrollment_id WHERE e.user_id=? AND p.provider NOT IN ('DEMO','TEST')",uid).isEmpty())throw new ResponseStatusException(HttpStatus.CONFLICT,"Non-test history found; reset blocked");
+   if(!jdbc.queryForList("SELECT id FROM portal_enrollments WHERE user_id=? AND (batch_id IS NULL OR batch_id<>?)",uid,id).isEmpty() || !jdbc.queryForList("SELECT id FROM portal_users WHERE id=? AND role<>'STUDENT'",uid).isEmpty())throw new ResponseStatusException(HttpStatus.CONFLICT,"Non-test history found; reset blocked");
    jdbc.update("DELETE FROM academy_certificate_uploaded_pdfs WHERE certificate_id IN (SELECT c.id FROM academy_certificates c JOIN portal_enrollments e ON e.id=c.enrollment_id WHERE e.user_id=?)",uid);
+   jdbc.update("INSERT INTO test_batch_payment_archive (payment_id,batch_id,enrollment_id,user_id,provider,status,amount,reference_code,created_at) SELECT p.id,e.batch_id,e.id,e.user_id,p.provider,p.status,p.amount,p.reference_code,p.created_at FROM portal_payments p JOIN portal_enrollments e ON e.id=p.enrollment_id WHERE e.user_id=? AND e.batch_id=?",uid,id);
    for(String table:List.of("academy_certificate_manual_drafts","academy_certificate_drafts","academy_certificates","portal_attendance","portal_payments"))jdbc.update("DELETE FROM "+table+" WHERE enrollment_id IN (SELECT id FROM portal_enrollments WHERE user_id=?)",uid);
    jdbc.update("DELETE FROM academy_notifications WHERE user_id=? OR student_id IN (SELECT student_number FROM portal_users WHERE id=?)",uid,uid);
    jdbc.update("DELETE FROM portal_enrollments WHERE user_id=?",uid);

@@ -56,16 +56,11 @@ export default function Batches() {
   const nav = useNavigate();
   const list = useApi('/admin/batches');
   const [creating, setCreating] = useState(false);
-  const [resetError,setResetError]=useState('');
-  const [resetBusy,setResetBusy]=useState(false);
-  const test=list.data?.find(b=>b.name.toLowerCase()==='test batch');
-  async function restart(){if(!test||!window.confirm('Permanently remove Test Batch students and reset the counter? Real payment history blocks this operation.'))return;setResetBusy(true);setResetError('');try{await portal(`/admin/batches/${test.id}/restart-test`,{method:'POST'});list.reload();}catch(e){setResetError(e.message);}finally{setResetBusy(false);}}
 
   return (
     <div>
       <PageHeader title="Batches" description="One programme, many batches. Newest first." actions={<Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" />Create batch</Button>} />
-      <StatusMessage error={list.error || resetError} />
-      {test && <Button variant="danger" disabled={resetBusy} onClick={restart}>{resetBusy?"Restarting…":"Restart Test Batch"}</Button>}
+      <StatusMessage error={list.error} />
       {list.loading && !list.data ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-44" />)}</div>
         : !list.data?.length ? <EmptyState icon={Layers} title="No batches yet" text="Create your first batch to start enrolling students." action={<Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" />Create batch</Button>} />
         : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

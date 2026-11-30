@@ -22,6 +22,18 @@ export default function BatchDetail() {
   const [deleting, setDeleting] = useState(false);
   const [deletingBusy, setDeletingBusy] = useState(false);
 
+  const [resetting, setResetting] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  async function restartTest() {
+    setResetBusy(true); setFlash({error:'',notice:''});
+    try {
+      const r = await portal(`/admin/batches/${batchId}/restart-test`, {method:'POST'});
+      setResetting(false); setPage(0); setQ('');
+      await Promise.all([batch.reload(), roster.reload()]);
+      setFlash({error:'',notice:r.message});
+    } catch(e) { setResetting(false); setFlash({error:e.message,notice:''}); }
+    finally { setResetBusy(false); }
+  }
   const b = batch.data;
   const open = optimistic ?? b?.status === 'OPEN';
   const locked = b?.status === 'COMPLETED';
@@ -69,7 +81,8 @@ export default function BatchDetail() {
             </div>
           </div>
           <div className="flex flex-col items-end gap-4">
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
+              {b.name?.toLowerCase() === "test batch" && <Button variant="danger" onClick={() => setResetting(true)}>Restart Test Batch</Button>} 
               {b.status !== 'COMPLETED' && <Button variant="secondary" onClick={() => setCompleting(true)}><CheckCircle2 className="h-4 w-4" />Complete batch</Button>}
               {<Button variant="secondary" onClick={() => setDeleting(true)}><Trash2 className="h-4 w-4" />Delete batch</Button>}
               <Button variant="secondary" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" />Edit Batch</Button>
@@ -106,6 +119,9 @@ export default function BatchDetail() {
             </tbody></TableWrap>}
         {roster.data && <Pagination page={roster.data.page} size={roster.data.size} total={roster.data.total} onPage={setPage} />}
       </Card>
+      <Modal open={resetting} onClose={() => !resetBusy && setResetting(false)} title="Restart Test Batch?" footer={<><Button variant="ghost" disabled={resetBusy} onClick={() => setResetting(false)}>Cancel</Button><Button variant="danger" disabled={resetBusy} onClick={restartTest}>{resetBusy ? 'Restarting…' : 'Restart Test Batch'}</Button></>}>
+        <p>Remove test students and reset the student ID counter to 00. Payment history is retained separately. Registration will be closed until you reopen it.</p>
+      </Modal>
       <Modal open={completing} onClose={() => setCompleting(false)} title="Complete this batch?" footer={<><Button variant="ghost" onClick={() => setCompleting(false)}>Cancel</Button><Button onClick={complete}>Complete batch</Button></>}>
         <p>Completing a batch closes registration and enables eligible certificates. You can still correct its metadata later.</p>
       </Modal>
