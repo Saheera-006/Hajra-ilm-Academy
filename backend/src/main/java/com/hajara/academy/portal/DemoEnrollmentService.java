@@ -25,14 +25,16 @@ public class DemoEnrollmentService {
 
     @Transactional
     public Map<String, Object> complete(DemoEnrollmentController.Pending pending) {
-        var batch = batches.openBatch();
-        if (batch.isEmpty() || ((Number)batch.get("id")).longValue() != pending.batchId())
+        var batch = batches.lockForEnrollment(pending.batchId());
+        if (!"OPEN".equals(batch.get("status")) || !BatchService.isTest(batch) || ((Number)batch.get("id")).longValue() != pending.batchId())
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Enrollment window has closed.");
-        return completePaid(pending, ((Number)batch.get("course_id")).longValue(), new BigDecimal(batch.get("course_fee").toString()), "DEMO", "DEMO-" + pending.checkoutId());
+        return completePaid(pending, ((Number)batch.get("course_id")).longValue(), BigDecimal.ZERO, "DEMO", "DEMO-" + pending.checkoutId());
     }
 
     @Transactional
     public Map<String,Object> completePaid(DemoEnrollmentController.Pending pending, Long courseId, BigDecimal amount, String provider, String reference) {
+        var locked = batches.lockForEnrollment(pending.batchId());
+        if (BatchService.isTest(locked) != "DEMO".equals(provider)) throw new ResponseStatusException(HttpStatus.CONFLICT,"Payment mode does not match batch");
         if (users.existsByEmailIgnoreCase(pending.email()) || users.existsByPhone(pending.phone()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with these details already exists.");
         PortalUser user = new PortalUser();
@@ -68,6 +70,6 @@ public class DemoEnrollmentService {
         payments.save(payment);
         String studentId = batches.assignStudentNumber(user.id);
         return Map.of("success", true, "demo", "DEMO".equals(provider), "studentId", studentId,
-            "message", "DEMO".equals(provider) ? "Demo payment simulated successfully. No real payment received." : "Payment verified. Student account created.");
+            "message", "DEMO".equals(provider) ? "Demo payment simulated successfully. No real payment received." : "MANUAL".equals(provider) ? "Offline payment recorded. Student account created." : "Payment verified. Student account created.");
     }
 }

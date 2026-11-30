@@ -92,7 +92,7 @@ public class DemoEnrollmentController {
             var batch = batches.openBatch();
             if (batch.isEmpty() || ((Number) batch.get("id")).longValue() != pending.batchId())
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Enrollment window has closed.");
-            return Map.of("checkoutId", pending.checkoutId(), "amount", batch.get("course_fee"), "razorpay", !razorpayKey.isBlank(), "demoEnabled", demoEnabled && razorpayKey.isBlank());
+            return Map.of("checkoutId", pending.checkoutId(), "amount", BatchService.isTest(batch) ? java.math.BigDecimal.ZERO : batch.get("course_fee"), "razorpay", !BatchService.isTest(batch) && !razorpayKey.isBlank(), "demoEnabled", BatchService.isTest(batch));
         }
     }
 
@@ -113,7 +113,7 @@ public class DemoEnrollmentController {
     @org.springframework.beans.factory.annotation.Value("${RAZORPAY_KEY_ID:}") private String razorpayKey;
     @PostMapping("/confirm")
     public Map<String, Object> confirm(@RequestBody Confirmation confirmation, HttpSession session) {
-        if (!demoEnabled || !razorpayKey.isBlank()) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Demo payment disabled.");
+        if (!BatchService.isTest(batches.openBatch())) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Demo payment disabled.");
         Pending pending;
         Map<String, Object> result;
         synchronized (session) {

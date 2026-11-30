@@ -175,7 +175,7 @@ public class AdminController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Status must be ACTIVE or CANCELLED");
         PortalEnrollment enrollment = enrollments.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Enrollment not found"));
-        if ("ACTIVE".equals(status) && (enrollment.expiresAt == null || !enrollment.expiresAt.isAfter(Instant.now())))
+        if ("ACTIVE".equals(status) && (enrollment.expiresAt != null && !enrollment.expiresAt.isAfter(Instant.now())))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expired access cannot be reactivated; grant a new term instead");
         enrollment.status = status;
         enrollments.save(enrollment);
@@ -342,8 +342,8 @@ public class AdminController {
         audit.record(currentUser.require(auth).id, "ADMIN_ACCESS_GRANTED", request,
             "Student #" + student.id + " course #" + course.id + " one-time course fee verified offline");
         Map<String, Object> body = new HashMap<>();
-        body.put("message", "Access active until " + e.expiresAt.toString().substring(0, 10) + ".");
-        body.put("expiresAt", e.expiresAt.toString());
+        body.put("message", e.expiresAt == null ? "Access active until batch completion." : "Access active until " + e.expiresAt.toString().substring(0, 10) + ".");
+        body.put("expiresAt", e.expiresAt == null ? null : e.expiresAt.toString());
         return body;
     }
 }

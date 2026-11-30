@@ -6,6 +6,12 @@ import { Badge, Button, Card, EmptyState, Modal, PageHeader, Skeleton, StatusMes
 import { Pagination, SearchBox, StudentIdCell, TableWrap, Td, Th, fmt, useApi, useDebounced } from './shared';
 
 export default function Students() {
+  const [adding,setAdding]=useState(false);
+  const [form,setForm]=useState({name:'',age:'',email:'',phone:'',password:'',batchId:''});
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [message,setMessage]=useState('');
+  async function add(e){e.preventDefault();setBusy(true);setError('');try{const {batchId,...body}=form;const r=await portal(`/admin/students/manual?batchId=${encodeURIComponent(batchId)}`,{method:'POST',body:JSON.stringify({...body,age:Number(body.age)})});setAdding(false);setMessage(`Student ${r.studentId} created. Welcome email ${r.welcomeEmailSent?'sent':'not sent'}.`);setForm({name:'',age:'',email:'',phone:'',password:'',batchId:''});list.reload();}catch(e){setError(e.message);}finally{setBusy(false);}}
   const [q, setQ] = useState('');
   const [batchId, setBatchId] = useState('');
   const [page, setPage] = useState(0);
@@ -15,7 +21,14 @@ export default function Students() {
 
   return (
     <div>
-      <PageHeader title="Students" description="Every enrolled student, by Student ID." />
+      <PageHeader title="Students" description="Every enrolled student, by Student ID." actions={<Button onClick={()=>{setError('');setAdding(true);}}>+ Add Student</Button>} />
+      {message && <p role="status" className="mb-4">{message}</p>}
+      <Modal open={adding} onClose={()=>!busy&&setAdding(false)} title="Manual student enrollment">
+        <form onSubmit={add} className="grid gap-3"><StatusMessage error={error}/>
+        {['name','age','email','phone','password'].map(k=><label key={k} className="grid gap-1 capitalize">{k}<input required className={inputClass} type={k==='age'?'number':k==='email'?'email':k==='password'?'password':'text'} value={form[k]} onChange={e=>setForm(v=>({...v,[k]:e.target.value}))}/></label>)}
+        <label>Batch<select required className={inputClass} value={form.batchId} onChange={e=>setForm(v=>({...v,batchId:e.target.value}))}><option value="">Select batch</option>{batches.data?.filter(b=>['OPEN','CLOSED'].includes(b.status)).map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+        <p className="text-sm">Confirm offline payment before enrolling a real student. Test Batch is free. Share the password securely with the student.</p><Button type="submit" disabled={busy}>{busy?'Creating…':'Confirm enrollment'}</Button></form>
+      </Modal>
       <div className="mb-4 flex flex-wrap gap-3">
         <SearchBox value={q} onChange={(v) => { setQ(v); setPage(0); }} placeholder="Search by Student ID or name" />
         <select aria-label="Filter by batch" className={`${inputClass} w-full sm:w-64`} value={batchId} onChange={(e) => { setBatchId(e.target.value); setPage(0); }}>

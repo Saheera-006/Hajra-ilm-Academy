@@ -41,7 +41,7 @@ public class RazorpayService {
  public Map<String,Object> order(DemoEnrollmentController.Pending p){
   var existing=db.queryForList("SELECT * FROM razorpay_orders WHERE checkout_id=?",p.checkoutId());
   if(!existing.isEmpty())return checkout(existing.get(0));
-  var b=batches.openBatch();if(b.isEmpty()||((Number)b.get("id")).longValue()!=p.batchId())throw bad("Enrollment closed.");
+  var b=batches.openBatch();if(BatchService.isTest(b)||b.isEmpty()||((Number)b.get("id")).longValue()!=p.batchId())throw bad("Enrollment closed.");
   long amount=new BigDecimal(b.get("course_fee").toString()).movePointRight(2).longValueExact();if(amount<100)throw bad("Minimum payment is INR 1.");
   var o=api("orders",Map.of("amount",amount,"currency","INR","receipt",p.checkoutId()));
   String id=o.path("id").asText();if(!id.startsWith("order_"))throw bad("Invalid gateway order.");
